@@ -1,0 +1,4 @@
+# copie este archivo como db.properties para usar SQL Server
+url=jdbc:sqlserver://localhost:1433;databaseName=Subastas;encrypt=true;trustServerCertificate=true
+usuario=sa
+clave=PONGA_SU_CLAVE
