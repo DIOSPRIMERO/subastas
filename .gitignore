@@ -1,6 +1,6 @@
-target/
-datos/
-db.properties
+/target/
+/datos/
+/db.properties
 .idea/
 *.iml
 .vscode/
