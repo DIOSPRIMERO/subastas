@@ -133,6 +133,28 @@ class PlataformaTest {
     }
 
     @Test
+    void losMontosCabenEnLaBase() {
+        int id = crearSubasta(vendedor);
+        plataforma.subastas.ofertar(id, ana, monto("100"));
+        falla("El monto lleva dos decimales como máximo.", () -> plataforma.subastas.ofertar(id, diego, monto("100.004")));
+        falla("El monto es demasiado alto.", () -> plataforma.subastas.ofertar(id, diego, monto("10000000000")));
+        assertEquals(1, buscar(id).getOfertas().size());
+    }
+
+    @Test
+    void dosOfertasIgualesALaVezNoEmpatan() {
+        int id = crearSubasta(vendedor);
+        List.of(ana, diego, ana, diego, ana, diego).parallelStream().forEach(persona -> {
+            try {
+                plataforma.subastas.ofertar(id, persona, monto("150"));
+            } catch (ReglaIncumplida esperada) {
+                // solo una de las seis puede quedar
+            }
+        });
+        assertEquals(1, buscar(id).getOfertas().size());
+    }
+
+    @Test
     void soloOfertanColeccionistasAjenosALaSubasta() {
         int id = crearSubasta(vendedor);
         falla("Solo los coleccionistas pueden ofertar.", () -> plataforma.subastas.ofertar(id, vendedor, monto("200")));

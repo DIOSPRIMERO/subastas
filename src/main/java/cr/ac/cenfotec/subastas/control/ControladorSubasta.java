@@ -23,6 +23,9 @@ import static cr.ac.cenfotec.subastas.control.ReglaIncumplida.exigir;
 /** Reglas de las subastas: creación, ofertas, cierre, adjudicación, entrega y calificaciones. */
 public class ControladorSubasta {
 
+    /** Lo que cabe en la columna DECIMAL(12,2). */
+    private static final BigDecimal MONTO_MAXIMO = new BigDecimal("9999999999.99");
+
     private final SubastaDAO subastas;
     private final ObjetoDAO objetos;
     private final CategoriaDAO categorias;
@@ -82,6 +85,7 @@ public class ControladorSubasta {
         exigir(!elegidos.isEmpty(), "Elija al menos un objeto.");
         exigir(listarObjetos(participante).containsAll(elegidos), "Solo puede subastar objetos suyos que no estén en otra subasta.");
         exigir(precioMinimo != null && precioMinimo.signum() > 0, "El precio mínimo debe ser mayor que cero.");
+        exigirMontoGuardable(precioMinimo);
         exigir(vencimiento != null && vencimiento.isAfter(LocalDateTime.now()), "El vencimiento debe ser una fecha futura.");
 
         List<Coleccionista> moderadores = usuarios.moderadoresPara(participante);
@@ -96,9 +100,11 @@ public class ControladorSubasta {
         exigir(!subasta.getCreador().equals(oferente), "No puede ofertar en su propia subasta.");
         exigir(!oferente.equals(subasta.getModerador()), "No puede ofertar en una subasta que modera.");
         exigir(monto != null && monto.compareTo(subasta.getPrecioMinimo()) >= 0, "La oferta debe ser de al menos el precio mínimo.");
+        exigirMontoGuardable(monto);
         exigir(subasta.getMejorOferta() == null || monto.compareTo(subasta.getMejorOferta().monto()) > 0,
                 "La oferta debe superar a la más alta.");
-        subastas.insertarOferta(idSubasta, (Coleccionista) oferente, monto);
+        exigir(subastas.insertarOferta(idSubasta, (Coleccionista) oferente, monto),
+                "Otra persona ofertó antes o la subasta se cerró. Revise la oferta más alta.");
     }
 
     /** Cierra la subasta antes de su vencimiento. */
@@ -181,6 +187,12 @@ public class ControladorSubasta {
     private void cerrar(Subasta subasta) {
         subasta.setEstado(subasta.getOfertas().isEmpty() ? EstadoSubasta.DESIERTA : EstadoSubasta.CERRADA);
         subastas.actualizar(subasta);
+    }
+
+    /** Con más decimales la base redondea, y dos ofertas distintas quedarían iguales. */
+    private static void exigirMontoGuardable(BigDecimal monto) {
+        exigir(monto.stripTrailingZeros().scale() <= 2, "El monto lleva dos decimales como máximo.");
+        exigir(monto.compareTo(MONTO_MAXIMO) <= 0, "El monto es demasiado alto.");
     }
 
     private void exigirQueModera(Subasta subasta, Usuario usuario) {

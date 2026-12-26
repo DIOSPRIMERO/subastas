@@ -57,14 +57,10 @@ public class UsuarioDAO {
     }
 
     public void actualizar(Usuario usuario) {
-        base.ejecutar("UPDATE Usuario SET nombre = ?, correo = ?, activo = ? WHERE id = ?",
-                usuario.getNombre(), usuario.getCorreo(), usuario.isActivo(), usuario.getId());
-        if (usuario instanceof Participante participante) {
-            base.ejecutar("UPDATE Usuario SET direccion = ? WHERE id = ?", participante.getDireccion(), usuario.getId());
-        }
-        if (usuario instanceof Coleccionista coleccionista) {
-            base.ejecutar("UPDATE Usuario SET moderaSubastas = ? WHERE id = ?", coleccionista.isModeraSubastas(), usuario.getId());
-        }
+        String direccion = usuario instanceof Participante participante ? participante.getDireccion() : null;
+        boolean modera = usuario instanceof Coleccionista coleccionista && coleccionista.isModeraSubastas();
+        base.ejecutar("UPDATE Usuario SET nombre = ?, correo = ?, activo = ?, direccion = ?, moderaSubastas = ? WHERE id = ?",
+                usuario.getNombre(), usuario.getCorreo(), usuario.isActivo(), direccion, modera, usuario.getId());
     }
 
     private static String nombreRol(Usuario usuario) {

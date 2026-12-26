@@ -65,9 +65,19 @@ public class SubastaDAO {
         });
     }
 
-    public void insertarOferta(int idSubasta, Coleccionista oferente, BigDecimal monto) {
-        base.insertar("INSERT INTO Oferta (idSubasta, idOferente, monto, fecha) VALUES (?, ?, ?, ?)",
-                idSubasta, oferente.getId(), monto, LocalDateTime.now());
+    /** Guarda la oferta si la subasta sigue activa y nadie ofertó más mientras tanto. Devuelve false si no la guardó. */
+    public boolean insertarOferta(int idSubasta, Coleccionista oferente, BigDecimal monto) {
+        return base.enTransaccion(conexion -> {
+            // este cambio no modifica nada: aparta la subasta para que las ofertas pasen de una en una
+            boolean activa = BaseDatos.ejecutar(conexion,
+                    "UPDATE Subasta SET estado = estado WHERE id = ? AND estado = ?",
+                    idSubasta, EstadoSubasta.ACTIVA.name()) == 1;
+            return activa && BaseDatos.ejecutar(conexion, """
+                    INSERT INTO Oferta (idSubasta, idOferente, monto, fecha)
+                    SELECT s.id, ?, ?, ? FROM Subasta s
+                    WHERE s.id = ? AND NOT EXISTS (SELECT 1 FROM Oferta o WHERE o.idSubasta = s.id AND o.monto >= ?)""",
+                    oferente.getId(), monto, LocalDateTime.now(), idSubasta, monto) == 1;
+        });
     }
 
     public void actualizar(Subasta subasta) {
